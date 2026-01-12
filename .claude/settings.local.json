@@ -11,7 +11,15 @@
       "Bash(npm run dev:*)",
       "Bash(git reset:*)",
       "Bash(git rm:*)",
-      "Bash(git add:*)"
+      "Bash(git add:*)",
+      "Bash(git push:*)",
+      "Bash(git branch:*)",
+      "Bash(netstat:*)",
+      "Bash(findstr:*)",
+      "Bash(taskkill:*)",
+      "Bash(cmd //c taskkill //F //PID 10792)",
+      "Bash(if exist .nextdevlock del .nextdevlock)",
+      "Bash(cmd //c taskkill //F //PID 20200)"
     ]
   },
   "enableAllProjectMcpServers": true,
