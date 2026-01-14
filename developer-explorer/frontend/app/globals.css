@@ -1,0 +1,87 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: 30 20% 96%;
+    --foreground: 30 10% 10%;
+    --card: 30 20% 98%;
+    --card-foreground: 30 10% 10%;
+    --popover: 30 20% 98%;
+    --popover-foreground: 30 10% 10%;
+    --primary: 32 94% 43%;
+    --primary-foreground: 32 5% 98%;
+    --secondary: 30 10% 92%;
+    --secondary-foreground: 30 10% 20%;
+    --muted: 30 10% 92%;
+    --muted-foreground: 30 10% 45%;
+    --accent: 32 94% 43%;
+    --accent-foreground: 32 5% 98%;
+    --destructive: 0 84% 60%;
+    --destructive-foreground: 0 5% 98%;
+    --border: 30 10% 85%;
+    --input: 30 10% 85%;
+    --ring: 32 94% 43%;
+    --radius: 0rem;
+  }
+
+  .dark {
+    --background: 30 10% 8%;
+    --foreground: 30 5% 95%;
+    --card: 30 10% 10%;
+    --card-foreground: 30 5% 95%;
+    --popover: 30 10% 10%;
+    --popover-foreground: 30 5% 95%;
+    --primary: 32 94% 58%;
+    --primary-foreground: 32 10% 10%;
+    --secondary: 30 10% 15%;
+    --secondary-foreground: 30 5% 85%;
+    --muted: 30 10% 15%;
+    --muted-foreground: 30 10% 55%;
+    --accent: 32 94% 58%;
+    --accent-foreground: 32 10% 10%;
+    --destructive: 0 62% 50%;
+    --destructive-foreground: 0 5% 95%;
+    --border: 30 10% 20%;
+    --input: 30 10% 20%;
+    --ring: 32 94% 58%;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  body {
+    @apply bg-background text-foreground font-mono;
+  }
+}
+
+@layer utilities {
+  @keyframes marquee-left {
+    0% {
+      transform: translateX(0%);
+    }
+    100% {
+      transform: translateX(-50%);
+    }
+  }
+
+  @keyframes marquee-right {
+    0% {
+      transform: translateX(-50%);
+    }
+    100% {
+      transform: translateX(0%);
+    }
+  }
+
+  .animate-marquee-left {
+    animation: marquee-left 60s linear infinite;
+  }
+
+  .animate-marquee-right {
+    animation: marquee-right 60s linear infinite;
+  }
+}

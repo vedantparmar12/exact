@@ -1,0 +1,42 @@
+[build-system]
+requires = ["uv_build>=0.9.10,<0.10.0"]
+build-backend = "uv_build"
+
+[project]
+name = "developer-explorer"
+version = "1.0.0"
+description = "AI-powered document search for local docs folder"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "aiosqlite>=0.19.0",
+    "docling>=2.55.0",
+    "fastapi>=0.115.0",
+    "google-genai>=1.55.0",
+    "llama-index-workflows>=2.11.5",
+    "numpy>=1.24.0",
+    "python-dotenv>=1.0.0",
+    "reportlab>=4.4.7",
+    "rich>=13.0.0",
+    "typer>=0.12.5,<0.20.0",
+    "uvicorn>=0.34.0",
+    "websockets>=14.0",
+]
+
+[dependency-groups]
+dev = [
+    "pre-commit>=4.5.0",
+    "pytest>=9.0.2",
+    "pytest-asyncio>=1.3.0",
+    "ruff>=0.14.9",
+    "ty>=0.0.1a33",
+]
+optimizations = [
+    "pypdf>=4.0.0",  # Fast PDF text layer detection (skip OCR)
+    "docx2txt>=0.8",  # Fast DOCX parsing (3-5x faster than Docling)
+    "torch>=2.0.0",  # GPU detection for Docling acceleration (optional)
+]
+
+[project.scripts]
+dev-search = "fs_explorer.main:app"
+dev-search-server = "fs_explorer.server:run_server"
