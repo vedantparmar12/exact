@@ -1,6 +1,6 @@
-# Developer Explorer
+# Developer Explorer (Azure OpenAI)
 
-An AI-powered document search system that automatically reads and searches through your local `docs/` folder. Simplified version without SaaS features - perfect for developers who want to search their documentation locally.
+An AI-powered document search system that automatically reads and searches through your local `docs/` folder using **Azure OpenAI**. Simplified version without SaaS features - perfect for developers who want to explore their documentation locally.
 
 ## Features
 
@@ -31,7 +31,9 @@ developer-explorer/
 
 - Python 3.11+
 - Node.js 18+
-- Google AI API key (for Gemini Flash)
+- Azure OpenAI resource with:
+  - GPT-4 or GPT-4 Turbo deployment
+  - text-embedding-ada-002 deployment (for semantic caching)
 
 ### 1. Backend Setup
 
@@ -45,8 +47,11 @@ source venv/bin/activate  # On Windows: venv\Scripts\activate
 # Install dependencies
 pip install -e .
 
-# Set API key
-export GOOGLE_API_KEY="your-api-key-here"  # On Windows: set GOOGLE_API_KEY=your-api-key-here
+# Configure Azure OpenAI credentials (edit .env file)
+# AZURE_OPENAI_API_KEY=your-api-key
+# AZURE_OPENAI_ENDPOINT=https://your-resource.openai.azure.com/
+# AZURE_OPENAI_DEPLOYMENT=your-gpt4-deployment
+# AZURE_OPENAI_EMBEDDING_DEPLOYMENT=text-embedding-ada-002
 
 # Run server
 python -m src.fs_explorer.server
@@ -155,8 +160,14 @@ Edit `.cache/cache_config.json`:
 
 ### Environment Variables
 
-- `GOOGLE_API_KEY`: Required - Your Google AI API key
-- `CACHE_DB_PATH`: Optional - Custom cache location (default: `.cache/cache.db`)
+Required Azure OpenAI configuration (set in `.env` file):
+- `AZURE_OPENAI_API_KEY`: Your Azure OpenAI API key
+- `AZURE_OPENAI_ENDPOINT`: Your Azure OpenAI resource endpoint (e.g., `https://your-resource.openai.azure.com/`)
+- `AZURE_OPENAI_DEPLOYMENT`: Your GPT-4/GPT-4 Turbo deployment name
+- `AZURE_OPENAI_EMBEDDING_DEPLOYMENT`: Your embedding deployment name (default: `text-embedding-ada-002`)
+
+Optional:
+- `CACHE_DB_PATH`: Custom cache location (default: `.cache/cache.db`)
 
 ## API Endpoints
 
@@ -205,10 +216,9 @@ python -m src.fs_explorer.main --task "What is in the contracts folder?"
 pip install -e .  # Reinstall in editable mode
 ```
 
-**"API key not set":**
-```bash
-export GOOGLE_API_KEY="your-key"
-```
+**"Azure OpenAI credentials not set":**
+- Edit `.env` file and add your Azure OpenAI credentials
+- Ensure all required variables are set: `AZURE_OPENAI_API_KEY`, `AZURE_OPENAI_ENDPOINT`, `AZURE_OPENAI_DEPLOYMENT`
 
 **"Docs folder not found":**
 - Ensure `docs/` exists in `developer-explorer/` root
@@ -231,7 +241,8 @@ cd frontend && npm install
 - **FastAPI**: WebSocket + REST API
 - **LangGraph**: Agentic workflow orchestration
 - **Docling**: Document parsing (PDF, DOCX, etc.)
-- **Google Gemini Flash**: LLM for reasoning
+- **Azure OpenAI GPT-4**: LLM for reasoning and document analysis
+- **Azure OpenAI Embeddings**: Semantic similarity matching
 - **SQLite**: Persistent cache storage
 
 ### Frontend (Next.js)
@@ -243,7 +254,7 @@ cd frontend && npm install
 ## Credits
 
 - Built with [Docling](https://github.com/DS4SD/docling) for document parsing
-- Powered by [Google Gemini Flash](https://ai.google.dev/)
+- Powered by [Azure OpenAI](https://azure.microsoft.com/en-us/products/ai-services/openai-service)
 - UI inspired by technical aesthetics
 
 ## License

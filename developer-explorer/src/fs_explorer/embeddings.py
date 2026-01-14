@@ -1,18 +1,18 @@
 """
 Embedding service for semantic similarity matching.
 
-This module provides embedding generation using Google's Gemini embedding model
+This module provides embedding generation using Azure OpenAI's embedding model
 and cosine similarity computation for cache matching.
 """
 
+import os
 import logging
 from pathlib import Path
 from typing import Optional
 
 import numpy as np
 from dotenv import load_dotenv
-from google.genai import Client as GenAIClient
-from google.genai.types import Content, Part
+from openai import AsyncAzureOpenAI
 
 # Load environment variables
 _env_path = Path(__file__).parent.parent.parent / ".env"
@@ -26,19 +26,36 @@ class EmbeddingService:
     """
     Service for generating embeddings and computing similarity.
 
-    Uses Google's Gemini embedding model (text-embedding-004) for generating
-    vector embeddings and cosine similarity for matching.
+    Uses Azure OpenAI's embedding model for generating vector embeddings
+    and cosine similarity for matching.
     """
 
-    def __init__(self, model: str = "text-embedding-004"):
+    def __init__(self, deployment_name: Optional[str] = None):
         """
         Initialize the embedding service.
 
         Args:
-            model: Gemini embedding model to use (default: text-embedding-004)
+            deployment_name: Azure OpenAI embedding deployment name.
+                           If not provided, reads from AZURE_OPENAI_EMBEDDING_DEPLOYMENT env var.
         """
-        self._client = GenAIClient()
-        self._model = model
+        api_key = os.getenv("AZURE_OPENAI_API_KEY")
+        azure_endpoint = os.getenv("AZURE_OPENAI_ENDPOINT")
+
+        if deployment_name is None:
+            deployment_name = os.getenv("AZURE_OPENAI_EMBEDDING_DEPLOYMENT", "text-embedding-ada-002")
+
+        if api_key and azure_endpoint:
+            self._client = AsyncAzureOpenAI(
+                api_key=api_key,
+                azure_endpoint=azure_endpoint,
+                api_version="2024-08-01-preview"
+            )
+            self._deployment_name = deployment_name
+        else:
+            self._client = None
+            self._deployment_name = None
+            logger.warning("Azure OpenAI credentials not found. Embeddings will be disabled.")
+
         self._cache: dict[str, np.ndarray] = {}  # In-memory embedding cache
 
     async def get_embedding(self, text: str) -> np.ndarray:
@@ -49,23 +66,30 @@ class EmbeddingService:
             text: Text to generate embedding for
 
         Returns:
-            numpy array of embedding values (typically 768 dimensions)
+            numpy array of embedding values (typically 1536 dimensions for ada-002)
+
+        Raises:
+            ValueError: If embeddings are not configured or generation fails
         """
+        if self._client is None:
+            raise ValueError("Azure OpenAI embeddings not configured")
+
         # Check cache first
         if text in self._cache:
             logger.debug(f"Embedding cache hit for text: {text[:50]}...")
             return self._cache[text]
 
         try:
-            # Call Gemini API for embedding
-            response = await self._client.aio.models.embed_content(
-                model=self._model, contents=Content(parts=[Part.from_text(text=text)])
+            # Call Azure OpenAI API for embedding
+            response = await self._client.embeddings.create(
+                model=self._deployment_name,
+                input=text
             )
 
             # Extract embedding values
-            if response.embeddings and len(response.embeddings) > 0:
+            if response.data and len(response.data) > 0:
                 embedding = np.array(
-                    response.embeddings[0].values, dtype=np.float32
+                    response.data[0].embedding, dtype=np.float32
                 )
 
                 # Cache it for reuse

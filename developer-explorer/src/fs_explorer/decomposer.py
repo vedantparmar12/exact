@@ -1,17 +1,17 @@
 """
 Query decomposer for breaking complex queries into focused sub-queries.
 
-Uses Gemini LLM to intelligently decompose queries for parallel processing
+Uses Azure OpenAI LLM to intelligently decompose queries for parallel processing
 and more focused document exploration.
 """
 
+import os
 import logging
 from dataclasses import dataclass
 from pathlib import Path
 
 from dotenv import load_dotenv
-from google.genai import Client as GenAIClient
-from google.genai.types import Content, Part
+from openai import AsyncAzureOpenAI
 
 from .query_models import QueryDecompositionResponse
 
@@ -36,12 +36,26 @@ class QueryDecomposer:
     """
     LLM-based query decomposer for parallel document exploration.
 
-    Uses Gemini Flash to intelligently break down complex queries.
+    Uses Azure OpenAI to intelligently break down complex queries.
     """
 
     def __init__(self):
-        """Initialize the decomposer with Gemini client."""
-        self._client = GenAIClient()
+        """Initialize the decomposer with Azure OpenAI client."""
+        api_key = os.getenv("AZURE_OPENAI_API_KEY")
+        azure_endpoint = os.getenv("AZURE_OPENAI_ENDPOINT")
+        deployment_name = os.getenv("AZURE_OPENAI_DEPLOYMENT")
+
+        if api_key and azure_endpoint and deployment_name:
+            self._client = AsyncAzureOpenAI(
+                api_key=api_key,
+                azure_endpoint=azure_endpoint,
+                api_version="2024-08-01-preview"
+            )
+            self._deployment_name = deployment_name
+        else:
+            self._client = None
+            self._deployment_name = None
+            logger.warning("Azure OpenAI credentials not found. Query decomposition will be disabled.")
 
     async def decompose(self, query: str) -> DecomposedQuery:
         """
@@ -53,6 +67,15 @@ class QueryDecomposer:
         Returns:
             DecomposedQuery with original query, sub-queries, and reasoning
         """
+        # If no LLM available, use original query
+        if self._client is None:
+            return DecomposedQuery(
+                original_query=query,
+                sub_queries=[query],
+                reasoning="Azure OpenAI not configured, using original query",
+                tokens_used=0
+            )
+
         try:
             return await self._llm_decompose(query)
         except Exception as e:
@@ -67,9 +90,9 @@ class QueryDecomposer:
 
     async def _llm_decompose(self, query: str) -> DecomposedQuery:
         """
-        Use Gemini LLM to decompose the query.
+        Use Azure OpenAI LLM to decompose the query.
 
-        Cost: ~$0.00015 per decomposition
+        Cost: Depends on Azure OpenAI pricing
         """
         prompt = f"""Break down this query into 2-3 focused sub-queries for parallel document search.
 
@@ -88,25 +111,24 @@ Respond with JSON:
   "reasoning": "brief explanation of the decomposition"
 }}"""
 
-        response = await self._client.aio.models.generate_content(
-            model="gemini-2.0-flash",
-            contents=[Content(role="user", parts=[Part.from_text(text=prompt)])],
-            config={
-                "response_mime_type": "application/json",
-                "response_schema": QueryDecompositionResponse,
-            },
+        response = await self._client.chat.completions.create(
+            model=self._deployment_name,
+            messages=[
+                {"role": "user", "content": prompt}
+            ],
+            response_format={"type": "json_object"},
+            temperature=0.5,
         )
 
-        if response.text:
-            result = QueryDecompositionResponse.model_validate_json(response.text)
+        if response.choices and response.choices[0].message.content:
+            result = QueryDecompositionResponse.model_validate_json(
+                response.choices[0].message.content
+            )
 
             # Track token usage if available
             tokens_used = 0
-            if response.usage_metadata:
-                tokens_used = (
-                    (response.usage_metadata.prompt_token_count or 0) +
-                    (response.usage_metadata.candidates_token_count or 0)
-                )
+            if response.usage:
+                tokens_used = response.usage.total_tokens
 
             return DecomposedQuery(
                 original_query=query,

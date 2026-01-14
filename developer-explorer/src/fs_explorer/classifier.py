@@ -2,18 +2,19 @@
 Query classifier for distinguishing conversational queries from search queries.
 
 Uses a hybrid approach: fast rule-based classification first, with LLM fallback
-for ambiguous cases.
+for ambiguous cases using Azure OpenAI.
 """
 
+import os
 import re
+import json
 import logging
 from dataclasses import dataclass
 from typing import Literal
 from pathlib import Path
 
 from dotenv import load_dotenv
-from google.genai import Client as GenAIClient
-from google.genai.types import Content, Part
+from openai import AsyncAzureOpenAI
 
 from .query_models import QueryClassificationResponse
 
@@ -62,8 +63,22 @@ class QueryClassifier:
     ]
 
     def __init__(self):
-        """Initialize the classifier with Gemini client."""
-        self._client = GenAIClient()
+        """Initialize the classifier with Azure OpenAI client."""
+        api_key = os.getenv("AZURE_OPENAI_API_KEY")
+        azure_endpoint = os.getenv("AZURE_OPENAI_ENDPOINT")
+        deployment_name = os.getenv("AZURE_OPENAI_DEPLOYMENT")
+
+        if api_key and azure_endpoint and deployment_name:
+            self._client = AsyncAzureOpenAI(
+                api_key=api_key,
+                azure_endpoint=azure_endpoint,
+                api_version="2024-08-01-preview"
+            )
+            self._deployment_name = deployment_name
+        else:
+            self._client = None
+            self._deployment_name = None
+            logger.warning("Azure OpenAI credentials not found. LLM classification will be disabled.")
 
     async def classify(self, query: str) -> QueryClassification:
         """
@@ -82,7 +97,11 @@ class QueryClassifier:
         if classification.confidence >= 0.8:
             return classification
 
-        # Otherwise, use LLM for more accurate classification
+        # Otherwise, use LLM for more accurate classification (if available)
+        if self._client is None:
+            # No LLM available, return rule-based result
+            return classification
+
         try:
             return await self._llm_classify(query)
         except Exception as e:
@@ -144,9 +163,9 @@ class QueryClassifier:
 
     async def _llm_classify(self, query: str) -> QueryClassification:
         """
-        Classify query using Gemini LLM.
+        Classify query using Azure OpenAI LLM.
 
-        More accurate but slower and costs ~$0.0001 per classification.
+        More accurate but slower and costs tokens.
         """
         prompt = f"""Classify this user query as either "conversational" or "search".
 
@@ -158,17 +177,19 @@ Query: "{query}"
 Respond with JSON: {{"type": "conversational" | "search", "reasoning": "..."}}"""
 
         try:
-            response = await self._client.aio.models.generate_content(
-                model="gemini-2.0-flash",
-                contents=[Content(role="user", parts=[Part.from_text(text=prompt)])],
-                config={
-                    "response_mime_type": "application/json",
-                    "response_schema": QueryClassificationResponse,
-                },
+            response = await self._client.chat.completions.create(
+                model=self._deployment_name,
+                messages=[
+                    {"role": "user", "content": prompt}
+                ],
+                response_format={"type": "json_object"},
+                temperature=0.3,
             )
 
-            if response.text:
-                result = QueryClassificationResponse.model_validate_json(response.text)
+            if response.choices and response.choices[0].message.content:
+                result = QueryClassificationResponse.model_validate_json(
+                    response.choices[0].message.content
+                )
                 return QueryClassification(
                     query_type=result.type,
                     confidence=0.95,
